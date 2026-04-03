@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dream House</title>
+    <script src="https://aframe.io/releases/1.4.0/aframe.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+        }
+    </style>
+</head>
+<body>
+    <a-scene vr-mode-ui="enabled: true" loading-screen="enabled: true">
+        
+        <!-- Assets -->
+        <a-assets>
+            <img id="skyTexture" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2' height='2'%3E%3Crect width='2' height='2' fill='%23001122'/%3E%3C/svg%3E">
+            <img id="groundTexture" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Crect width='100' height='100' fill='%232d5016'/%3E%3C/svg%3E">
+            <img id="waterTexture" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Crect width='100' height='100' fill='%230066cc'/%3E%3C/svg%3E">
+            <a-asset-item id="mansionModel" src="Models/bel_air_mansions.glb"></a-asset-item>
+
+            <a-mixin id="glow" material="shader: standard; emissive: #00ffff; emissiveIntensity: 0.5"></a-mixin>
+            <a-mixin id="float" animation="property: position; dir: alternate; dur: 2000; loop: true; easing: easeInOutSine"></a-mixin>
+            <a-mixin id="rotate" animation="property: rotation; to: 0 360 0; loop: true; dur: 10000; easing: linear"></a-mixin>
+            <a-mixin id="pulse" animation="property: scale; dir: alternate; dur: 1500; loop: true; easing: easeInOutSine; to: 1.2 1.2 1.2"></a-mixin>
+        </a-assets>
+        
+        <!-- Sky -->
+        <a-sky color="#0a0e29"></a-sky>
+        
+        <!-- Lighting -->
+        <a-entity light="type: ambient; color: #445; intensity: 0.6"></a-entity>
+        <a-entity light="type: directional; color: #fff; intensity: 0.8" position="-1 2 1"></a-entity>
+        <a-entity light="type: point; color: #00ffff; intensity: 1; distance: 50" position="0 5 0"></a-entity>
+        
+        <!-- Ground -->
+        <a-entity id="ground" geometry="primitive: plane; width: 100; height: 100"
+                  material="color: #1a3a0a; shader: standard"
+                  rotation="-90 0 0"
+                  position="0 0 0"></a-entity>
+
+        <!-- Camera Rig -->
+        <a-entity id="rig" position="0 1.6 5">
+            <a-camera id="camera"
+                     look-controls="pointerLockEnabled: false"
+                     wasd-controls="acceleration: 100; fly: true"
+                     position="0 0 0"
+                     fly-controls>
+                <a-cursor color="#00ffff"
+                         scale="0.5 0.5 0.5"
+                         animation__click="property: scale; startEvents: click; easing: easeInCubic; dur: 150; from: 0.5 0.5 0.5; to: 0.1 0.1 0.1"
+                         animation__fusing="property: scale; startEvents: fusing; easing: easeInCubic; dur: 500; from: 0.5 0.5 0.5; to: 0.1 0.1 0.1"
+                         animation__mouseleave="property: scale; startEvents: mouseleave; easing: easeInCubic; dur: 500; from: 0.1 0.1 0.1; to: 0.5 0.5 0.5">
+                </a-cursor>
+            </a-camera>
+        </a-entity>
+        
+        <!-- Fog -->
+        <a-fog type="exponential" color="#0a0e29" density="0.02"></a-fog>
+
+        <!-- Bel Air Mansion Model -->
+        <a-entity gltf-model="#mansionModel" position="0 0.1 0" scale="1 1 1"></a-entity>
+
+        <!-- Animated Water Plane -->
+        <a-entity id="water" geometry="primitive: plane; width: 15; height: 15; widthSegments: 40; heightSegments: 40"
+                  material="color: #0088ff; transparent: true; opacity: 0.7; side: double"
+                  position="-9 9.4 16.4" rotation="-90 0 0" scale="1.08 0.2 1"
+                  water-animation></a-entity>
+
+    </a-scene>
+
+    <script>
+        // Fly controls component - Q for up, E for down
+        AFRAME.registerComponent('fly-controls', {
+            schema: {
+                speed: { type: 'number', default: 2 }
+            },
+            init: function () {
+                this.keys = { q: false, e: false };
+                this.onKeyDown = this.onKeyDown.bind(this);
+                this.onKeyUp = this.onKeyUp.bind(this);
+                window.addEventListener('keydown', this.onKeyDown);
+                window.addEventListener('keyup', this.onKeyUp);
+            },
+            onKeyDown: function (e) {
+                const key = e.key.toLowerCase();
+                if (key === 'q') this.keys.q = true;
+                if (key === 'e') this.keys.e = true;
+            },
+            onKeyUp: function (e) {
+                const key = e.key.toLowerCase();
+                if (key === 'q') this.keys.q = false;
+                if (key === 'e') this.keys.e = false;
+            },
+            tick: function (time, delta) {
+                const deltaSec = delta / 1000;
+                const speed = this.data.speed;
+                const pos = this.el.getAttribute('position');
+
+                if (this.keys.q) {
+                    this.el.setAttribute('position', {
+                        x: pos.x,
+                        y: pos.y + speed * deltaSec,
+                        z: pos.z
+                    });
+                }
+                if (this.keys.e) {
+                    this.el.setAttribute('position', {
+                        x: pos.x,
+                        y: pos.y - speed * deltaSec,
+                        z: pos.z
+                    });
+                }
+            }
+        });
+
+        AFRAME.registerComponent('water-animation', {
+            tick: function (time) {
+                const mesh = this.el.getObject3D('mesh');
+                if (!mesh) return;
+
+                const geometry = mesh.geometry;
+                if (!geometry) return;
+
+                const position = geometry.getAttribute('position');
+                if (!position) return;
+
+                const t = time / 1000;
+
+                for (let i = 0; i < position.count; i++) {
+                    const x = position.getX(i);
+                    const y = position.getY(i);
+
+                    // Multiple overlapping waves for realistic water
+                    const wave1 = Math.sin(x * 0.8 + t * 1.2) * 0.15;
+                    const wave2 = Math.sin(y * 0.6 + t * 0.9) * 0.12;
+                    const wave3 = Math.sin((x + y) * 0.5 + t * 1.5) * 0.1;
+                    const wave4 = Math.cos(Math.sqrt(x * x + y * y) * 0.7 - t * 1.8) * 0.08;
+
+                    const z = wave1 + wave2 + wave3 + wave4;
+                    position.setZ(i, z);
+                }
+
+                position.needsUpdate = true;
+                geometry.computeVertexNormals();
+            }
+        });
+    </script>
+</body>
+</html>
